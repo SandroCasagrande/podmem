@@ -83,6 +83,9 @@ if [ "$(cat "$CACHE/.sig" 2>/dev/null)" != "$SIG" ]; then
   rm -f "$CACHE"/*.b64; printf '%s' "$SIG" > "$CACHE/.sig"
 fi
 
+# Dropdown lines without an action are drawn greyed out (disabled); a no-op action keeps them in normal text color.
+PLAIN=" | bash=/usr/bin/true terminal=false"
+
 notify() {
   osascript -e "display notification \"$1\" with title \"Podman machine\"" >/dev/null 2>&1 &
 }
@@ -111,14 +114,14 @@ render() {   # used swapMiB psi totalMiB swapTotalMiB
   local swapline="n/a"
   [ "$stotal" -gt 0 ] 2>/dev/null && swapline="$((swap * 100 / stotal))% of $stotal MiB"
   [ "$psi" != n/a ] && psi="$psi%"
-  printf '%s\n---\nMemory used: %s%% of %s MiB\nSwap (zram) used: %s\nMemory pressure avg10: %s\n~~~\n' \
-    "$head" "$used" "$total" "$swapline" "$psi"
+  printf '%s\n---\nMemory used: %s%% of %s MiB%s\nSwap (zram) used: %s%s\nMemory pressure avg10: %s%s\n~~~\n' \
+    "$head" "$used" "$total" "$PLAIN" "$swapline" "$PLAIN" "$psi" "$PLAIN"
 }
 
 status() {   # value detail  (value shown in the meter, e.g. "off")
   local img head="$LABEL $1"
   img=$(image_for "$1" n) && head=" | image=$img"
-  printf '%s\n---\n%s\n~~~\n' "$head" "$2"
+  printf '%s\n---\n%s%s\n~~~\n' "$head" "$2" "$PLAIN"
 }
 
 while :; do
