@@ -88,8 +88,8 @@ notify() {
 }
 
 last=""; prev_level=n
-render() {   # used swapMiB psi totalMiB
-  local used=$1 swap=$2 psi=$3 total=$4 level=n img
+render() {   # used swapMiB psi totalMiB swapTotalMiB
+  local used=$1 swap=$2 psi=$3 total=$4 stotal=$5 level=n img
   [ "$used" -ge "$YELLOW" ] && level=y
   [ "$used" -ge "$RED" ] && level=r
   if [ "$NOTIFY" = 1 ] && [ "$level" = r ] && [ "$prev_level" != r ]; then
@@ -108,8 +108,11 @@ render() {   # used swapMiB psi totalMiB
     head="$LABEL ${used}%"             # fallback if rendering fails
   fi
   # Whole update in one write, separator last: SwiftBar swaps it in atomically (no blank frame).
-  printf '%s\n---\nMemory used: %s%% of %s MiB\nSwap (zram) used: %s MiB\nMemory pressure avg10: %s%%\n~~~\n' \
-    "$head" "$used" "$total" "$swap" "$psi"
+  local swapline="n/a"
+  [ "$stotal" -gt 0 ] 2>/dev/null && swapline="$((swap * 100 / stotal))% of $stotal MiB"
+  [ "$psi" != n/a ] && psi="$psi%"
+  printf '%s\n---\nMemory used: %s%% of %s MiB\nSwap (zram) used: %s\nMemory pressure avg10: %s\n~~~\n' \
+    "$head" "$used" "$total" "$swapline" "$psi"
 }
 
 status() {   # value detail  (value shown in the meter, e.g. "off")
@@ -140,13 +143,13 @@ while :; do
     /^SwapTotal:/    {st=$2}
     /^SwapFree:/     {sf=$2}
     /^some /         {split($2,x,"="); p=x[2]}
-    END { printf "%d %d %s %d\n", (t-a)*100/t, (st-sf)/1024, (p==""?"n/a":sprintf("%.0f",p)), t/1024 }
+    END { printf "%d %d %s %d %d\n", (t-a)*100/t, (st-sf)/1024, (p==""?"n/a":sprintf("%.0f",p)), t/1024, st/1024 }
   ' /proc/meminfo /proc/pressure/memory 2>/dev/null
   sleep "$1"
 done
 REMOTE
-  while read -r used swap psi total; do
-    render "$used" "$swap" "$psi" "$total"
+  while read -r used swap psi total stotal; do
+    render "$used" "$swap" "$psi" "$total" "$stotal"
   done
 
   status "…" "Reconnecting to Podman machine"
